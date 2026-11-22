@@ -10,7 +10,7 @@ CLI / future UI ─┼──> AgentService (core port) <── agent orchestrati
                  └──> adapter implementations (storage, LLM, tools, sandbox, security, Git)
 ```
 
-The diagram describes intended boundaries, not completed runtime wiring. This foundation intentionally provides no fabricated model, tool, sandbox, or Git behavior.
+The diagram describes intended boundaries, not completed end-to-end coding-agent wiring. The CLI currently composes Discord with the NVIDIA text chat provider; repository tools, sandbox execution, persistence, and Git workflows are not connected to this running service.
 
 ## Crate ownership
 
@@ -27,4 +27,11 @@ Transport input is untrusted and must be authorized before reaching side-effecti
 
 ## Runtime status
 
-The workspace establishes compilation and dependency boundaries only. Discord handler wiring, model provider calls, agent persistence, tools, sandboxing, and Git operations require deliberate implementations and tests before deployment. No database schema or production migration is implied by the presence of SQLx.
+The CLI starts a Serenity/Poise Discord gateway and provides in-memory conversations with NVIDIA NIM. It requires explicit user/server/channel allowlists and defaults external model processing to deny. Conversation state is not persisted to PostgreSQL. Repository tools, sandboxing, task execution, Git operations, health endpoints, and production operations still require end-to-end integration and testing.
+# Prompt composition and chat context
+
+The CLI embeds `crates/synapse-cli/prompts/main.md` and the mode prompt (`chat.md` or `agent.md`) with `include_str!`. `PromptComposer` always joins the shared policy before the selected mode contract. The running application selects Chat mode; Agent mode is only a documented contract until tools are connected.
+
+Chat history stores user and assistant turns only. The system prompt is recomposed and prepended for every request, so context trimming cannot remove it. History is keyed by actor and conversation ID and each key has its own async lock held through inference, preserving turn order without serializing different conversations. A character-based token estimate uses the selected model's registered context window and the smallest compatible fallback window; the configurable `SYNAPSE_MAX_OUTPUT_TOKENS` is clamped by documented per-model output limits. Oldest turns are removed first while preserving chronological order, and only the turns used by a successful request remain in the in-memory buffer.
+
+All Discord-facing text and prompt instructions use Brazilian Portuguese. Technical identifiers, model IDs, and source code retain their original spelling.

@@ -40,6 +40,7 @@ services:
       SYNAPSE_ALLOWED_GUILD_IDS: ${SYNAPSE_ALLOWED_GUILD_IDS:?Set authorized Discord server IDs in .env}
       SYNAPSE_ALLOWED_CHANNEL_IDS: ${SYNAPSE_ALLOWED_CHANNEL_IDS:?Set authorized Discord channel IDs in .env}
       SYNAPSE_EXTERNAL_LLM_AUTHORIZED: ${SYNAPSE_EXTERNAL_LLM_AUTHORIZED:-false}
+      SYNAPSE_MAX_OUTPUT_TOKENS: ${SYNAPSE_MAX_OUTPUT_TOKENS:-32768}
       RUST_LOG: ${RUST_LOG:-info}
       SYNAPSE_MODEL_CATALOG: /etc/synapse/models.nvidia.json
     networks: [backend, egress]

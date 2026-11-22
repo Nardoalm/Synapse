@@ -70,3 +70,10 @@ The required Cargo unit checks are green, but security/dependency policy checks 
 - `cargo fmt --all --check`, workspace Clippy with `-D warnings`, and `cargo test --workspace --all-features` passed after wiring the Discord application. The latest workspace run passed 42 tests, including explicit allowlist parsing and deny-by-default external model processing.
 - `docker compose config --quiet` passed with temporary non-secret token and ID values. No live Discord login was attempted because the exposed bot token was cleared and must be rotated, and the operator must provide the intended authorized Discord IDs.
 - Docker image build result is recorded in the implementation handoff; no bot container was started in the absence of fresh credentials and explicit allowlist IDs.
+
+## Prompt and context refactor follow-up (2026-11-22)
+
+- The active Chat prompt and shared policy are embedded from Markdown under `crates/synapse-cli/prompts/`; the Agent prompt is a future-mode contract and does not imply tools are connected.
+- System instructions are rebuilt first on every request and are never kept in, or removed by trimming, conversation history. Per-actor/per-conversation locks serialize concurrent turns; successful requests retain only the bounded chronological context that was sent.
+- Output tokens default to 32,768, are configurable through `SYNAPSE_MAX_OUTPUT_TOKENS`, and are clamped to known model/fallback output limits and context room. Reasoning remains model-validated; generic temperature is omitted.
+- All four requested validations passed: `cargo fmt --all`, `cargo check --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace` (48 tests). No live NVIDIA request or Discord login was performed.

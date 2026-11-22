@@ -1,4 +1,5 @@
 mod application;
+mod prompts;
 
 use std::{env, sync::Arc};
 
@@ -9,10 +10,10 @@ use tracing_subscriber::EnvFilter;
 
 fn required(name: &str) -> anyhow::Result<String> {
     env::var(name)
-        .with_context(|| format!("Required environment variable {name} is missing"))
+        .with_context(|| format!("A variável de ambiente obrigatória {name} não foi definida."))
         .and_then(|value| {
             if value.trim().is_empty() {
-                bail!("Required environment variable {name} is empty")
+                bail!("A variável de ambiente obrigatória {name} está vazia.")
             }
             Ok(value)
         })
@@ -23,17 +24,34 @@ fn ids(name: &str) -> anyhow::Result<Vec<u64>> {
     parse_ids(&value, name)
 }
 
+fn max_output_tokens() -> anyhow::Result<u32> {
+    const DEFAULT_MAX_OUTPUT_TOKENS: u32 = 32_768;
+    match env::var("SYNAPSE_MAX_OUTPUT_TOKENS") {
+        Ok(value) => {
+            let parsed = value
+                .parse::<u32>()
+                .context("SYNAPSE_MAX_OUTPUT_TOKENS precisa ser um inteiro positivo.")?;
+            if parsed == 0 {
+                bail!("SYNAPSE_MAX_OUTPUT_TOKENS precisa ser maior que zero.");
+            }
+            Ok(parsed)
+        }
+        Err(env::VarError::NotPresent) => Ok(DEFAULT_MAX_OUTPUT_TOKENS),
+        Err(error) => Err(error).context("SYNAPSE_MAX_OUTPUT_TOKENS não é texto válido."),
+    }
+}
+
 fn parse_ids(value: &str, name: &str) -> anyhow::Result<Vec<u64>> {
     let parsed = value
         .split(',')
         .map(str::trim)
         .map(|part| {
             part.parse::<u64>()
-                .with_context(|| format!("Invalid Discord ID in {name}"))
+                .with_context(|| format!("Há um ID do Discord inválido em {name}."))
         })
         .collect::<anyhow::Result<Vec<_>>>()?;
     if parsed.is_empty() {
-        bail!("At least one Discord ID must be configured in {name}");
+        bail!("Configure ao menos um ID do Discord em {name}.");
     }
     Ok(parsed)
 }
@@ -57,9 +75,13 @@ async fn main() -> anyhow::Result<()> {
     let api_key = env::var("NVIDIA_API_KEY").ok();
 
     let application = Arc::new(
-        SynapseApplication::new(api_key, external_processing_authorized)
-            .await
-            .context("loading model catalog and initializing application")?,
+        SynapseApplication::new(
+            api_key,
+            external_processing_authorized,
+            max_output_tokens()?,
+        )
+        .await
+        .context("não foi possível carregar o catálogo de modelos e iniciar a aplicação")?,
     );
     let policy = Arc::new(Policy::new(users, guilds, channels, []));
 
@@ -69,7 +91,7 @@ async fn main() -> anyhow::Result<()> {
     );
     synapse_discord::run(token, application, policy)
         .await
-        .context("Discord gateway stopped")
+        .context("a conexão com o gateway do Discord foi encerrada")
 }
 
 #[cfg(test)]

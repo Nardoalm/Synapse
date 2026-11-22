@@ -1,6 +1,6 @@
 # Synapse — Engineering Guidelines
 
-## Current verified implementation status (2026-11-21)
+## Current verified implementation status (2026-11-22)
 
 ## Commit and push convention
 
@@ -9,6 +9,8 @@ Always commit and push completed project changes to the configured canonical rem
 These notes describe the checked-in workspace, not the intended architecture:
 - The CLI is now a runnable Discord composition root. It loads `.env`, requires explicit Discord user/server/channel ID allowlists, initializes the configured NVIDIA model catalog, and starts the Serenity/Poise gateway.
 - The initial `DiscordApplication` supports in-memory chat history, model/reasoning selection, usage totals and preferences. NVIDIA processing fails closed unless `SYNAPSE_EXTERNAL_LLM_AUTHORIZED=true`; it also requires `NVIDIA_API_KEY`. Sessions and preferences are not persistent yet.
+- Prompt assets are compile-time Markdown under `crates/synapse-cli/prompts/`, composed centrally with the shared policy first and mode instructions second. The active Chat mode explicitly has no tools; Agent mode does not claim capabilities until runtime tools exist.
+- Chat requests keep the system prompt outside stored turn history, trim old turns by selected model/fallback context budget, and serialize concurrent requests per actor/session. Response output defaults to 32,768 tokens and is clamped to model registry limits and remaining context. Discord-facing replies are Brazilian Portuguese.
 - The running Discord composition is text-only and does not wire repository tools, task workers, PostgreSQL persistence, health/readiness endpoints, metrics, or a task cancellation runtime. Do not describe the coding-agent workflow as complete or production-ready.
 - PostgreSQL memory/task schemas and queue primitives exist, but queue workers and task execution recovery are not wired. Redis is not used.
 - `synapse-tools` still contains deferred tools. MCP is not integrated even if its SDK dependency is present in the workspace.

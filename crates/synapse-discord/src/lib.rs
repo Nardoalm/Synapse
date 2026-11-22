@@ -138,15 +138,12 @@ async fn models(ctx: Context<'_>) -> Result<(), Error> {
         .iter()
         .map(|model| {
             let availability = if model.available {
-                "available".to_owned()
+                "disponível".to_owned()
             } else {
-                format!(
-                    "unavailable: {}",
-                    model.availability_note.as_deref().unwrap_or("not enabled")
-                )
+                "indisponível para uso pela API".to_owned()
             };
             format!(
-                "**{}** (`{}`) — {}, {} tokens, tools {}, images {}, reasoning {}",
+                "**{}** (`{}`) — {}, contexto de {} tokens, ferramentas {}, imagens {}, raciocínio {}",
                 model.label,
                 model.id,
                 availability,
@@ -154,9 +151,9 @@ async fn models(ctx: Context<'_>) -> Result<(), Error> {
                 yes_no(model.tool_calling),
                 yes_no(model.images),
                 if model.reasoning_choices.is_empty() {
-                    "supported, no selectable effort"
+                    "sem opção configurável"
                 } else {
-                    "configurable"
+                    "configurável"
                 }
             )
         })
@@ -182,12 +179,12 @@ async fn model(ctx: Context<'_>) -> Result<(), Error> {
         return Ok(());
     }
     let mut options = vec![
-        CreateSelectMenuOption::new("Auto", "auto")
-            .description("Escolha automática conforme tarefa"),
+        CreateSelectMenuOption::new("Automático", "auto")
+            .description("Seleção automática conforme a tarefa"),
     ];
     options.extend(models.iter().map(|model| {
         CreateSelectMenuOption::new(&model.label, &model.id).description(format!(
-            "{} tokens · tools {} · images {}",
+            "contexto de {} tokens · ferramentas {} · imagens {}",
             model.context_tokens,
             yes_no(model.tool_calling),
             yes_no(model.images)
@@ -230,7 +227,7 @@ async fn reasoning(ctx: Context<'_>) -> Result<(), Error> {
     let options = model
         .reasoning_choices
         .iter()
-        .map(|choice| CreateSelectMenuOption::new(choice, choice))
+        .map(|choice| CreateSelectMenuOption::new(reasoning_label(choice), choice))
         .collect();
     ctx.send(
         poise::CreateReply::default()
@@ -247,12 +244,25 @@ async fn reasoning(ctx: Context<'_>) -> Result<(), Error> {
     Ok(())
 }
 fn yes_no(value: bool) -> &'static str {
-    if value { "yes" } else { "no" }
+    if value { "sim" } else { "não" }
+}
+fn reasoning_label(value: &str) -> &str {
+    match value {
+        "low" => "baixo",
+        "medium" => "médio",
+        "high" => "alto",
+        "xhigh" => "muito alto",
+        "max" => "máximo",
+        "on" => "ativado",
+        "off" => "desativado",
+        "none" => "sem raciocínio",
+        _ => value,
+    }
 }
 #[poise::command(slash_command)]
 async fn help(ctx: Context<'_>) -> Result<(), Error> {
     authorize(ctx)?;
-    ctx.say("Use `/chat` para conversar, `/new` para uma sessão, `/models` para ver o catálogo, `/model` para selecionar um modelo e `/reasoning` para ajustar o raciocínio, além de `/status`, `/usage` e `/settings`.").await?;
+    ctx.say("Use `/chat` para conversar, `/new` para iniciar uma sessão, `/models` para consultar modelos, `/model` para selecionar um modelo e `/reasoning` para ajustar o raciocínio. Também há `/status`, `/usage` e `/settings`.").await?;
     Ok(())
 }
 #[poise::command(slash_command)]
@@ -368,8 +378,8 @@ impl serenity::EventHandler for EventHandler {
             .await
         {
             Ok(policy) => policy,
-            Err(error) => {
-                error!(%error, "external data authorization lookup failed");
+            Err(_) => {
+                error!("Não foi possível verificar a autorização de processamento externo.");
                 return;
             }
         };
@@ -387,13 +397,24 @@ impl serenity::EventHandler for EventHandler {
         match result {
             Ok(answer) => {
                 for part in split_message(&answer.content, 1900) {
-                    if let Err(e) = msg.channel_id.say(&ctx.http, part).await {
-                        warn!(%e,"Discord response delivery failed");
+                    if msg.channel_id.say(&ctx.http, part).await.is_err() {
+                        warn!("Não foi possível entregar a resposta no Discord.");
                     }
                 }
             }
-            Err(e) => {
-                error!(%e,"agent request failed");
+            Err(_) => {
+                error!("A solicitação do usuário não pôde ser processada.");
+                if msg
+                    .channel_id
+                    .say(
+                        &ctx.http,
+                        "Não consegui processar sua solicitação. Verifique a configuração e tente novamente.",
+                    )
+                    .await
+                    .is_err()
+                {
+                    warn!("Não foi possível enviar o aviso de falha no Discord.");
+                }
             }
         }
     }
@@ -472,21 +493,28 @@ impl serenity::EventHandler for EventHandler {
                         .await
                         .map(|_| {
                             if value == "auto" {
-                                "Modo Auto selecionado.".to_owned()
+                                "Modo automático selecionado.".to_owned()
                             } else {
                                 format!("Modelo selecionado: `{value}`.")
                             }
                         })
                 }
-                "synapse:reasoning" => data
-                    .app
-                    .set_reasoning(&user.to_string(), &value)
-                    .await
-                    .map(|_| format!("Nível de raciocínio definido como `{value}`.")),
+                "synapse:reasoning" => {
+                    data.app
+                        .set_reasoning(&user.to_string(), &value)
+                        .await
+                        .map(|_| {
+                            format!(
+                                "Nível de raciocínio definido como **{}**.",
+                                reasoning_label(&value)
+                            )
+                        })
+                }
                 _ => return,
             };
-            let content =
-                result.unwrap_or_else(|error| format!("Não foi possível aplicar a opção: {error}"));
+            let content = result.unwrap_or_else(|_| {
+                "Não foi possível aplicar essa opção. Verifique o modelo e tente novamente.".into()
+            });
             let _ = component
                 .create_response(
                     &ctx.http,
@@ -508,7 +536,7 @@ pub async fn run(
     policy: Arc<Policy>,
 ) -> Result<()> {
     if token.trim().is_empty() {
-        anyhow::bail!("Discord token must not be empty")
+        anyhow::bail!("O token do Discord não pode estar vazio.")
     }
     let intents = GatewayIntents::GUILDS
         | GatewayIntents::GUILD_MESSAGES
@@ -517,14 +545,35 @@ pub async fn run(
     let framework = poise::Framework::builder()
         .options(poise::FrameworkOptions {
             commands: commands(),
+            on_error: |error| {
+                Box::pin(async move {
+                    match error {
+                        poise::FrameworkError::Command { ctx, .. } => {
+                            tracing::error!("Falha ao executar um comando do Discord.");
+                            if ctx
+                                .send(
+                                    poise::CreateReply::default()
+                                        .content("Não foi possível concluir essa solicitação. Verifique os parâmetros e tente novamente.")
+                                        .ephemeral(true),
+                                )
+                                .await
+                                .is_err()
+                            {
+                                tracing::warn!("Não foi possível enviar a mensagem de erro ao Discord.");
+                            }
+                        }
+                        _ => tracing::error!("O framework do Discord encontrou um erro; detalhes omitidos."),
+                    }
+                })
+            },
             ..Default::default()
         })
         .setup(|ctx, ready, framework| {
             Box::pin(async move {
                 poise::builtins::register_globally(ctx, &framework.options().commands)
                     .await
-                    .context("registering Discord slash commands")?;
-                info!(user=%ready.user.name,"Discord bot connected");
+                    .context("não foi possível registrar os comandos slash do Discord")?;
+                info!(user=%ready.user.name,"Bot conectado ao Discord.");
                 let data = Data {
                     app: app.clone(),
                     policy: policy.clone(),
@@ -545,8 +594,11 @@ pub async fn run(
         .event_handler(EventHandler)
         .framework(framework)
         .await
-        .context("building Discord client")?;
-    client.start().await.context("running Discord gateway")
+        .context("não foi possível criar o cliente do Discord")?;
+    client
+        .start()
+        .await
+        .context("a conexão com o gateway do Discord foi encerrada")
 }
 
 #[cfg(test)]

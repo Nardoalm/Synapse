@@ -17,6 +17,8 @@ These are foundations, not a fully wired coding agent. Several tools and MCP int
 
 The NVIDIA model catalog, model availability, context limits, supported reasoning parameters, privacy gate, and runtime override format are documented in [model-catalog.md](docs/model-catalog.md). `config/models.nvidia.json` can be edited and reloaded without recompiling. NVIDIA trial quotas are not fixed in the catalog, and unavailable/deprecated endpoints remain disabled instead of being routed to a paid provider.
 
+Compile-time Portuguese prompts live in `crates/synapse-cli/prompts/`. `main.md` contains shared safety and language policy; `chat.md` defines the current no-tools experience; `agent.md` is a future mode contract that does not claim unavailable capabilities. `SYNAPSE_MAX_OUTPUT_TOKENS` sets the response budget (default `32768`); the application clamps it to the selected/fallback models' registered output and context limits.
+
 ## Local validation
 
 ```sh
