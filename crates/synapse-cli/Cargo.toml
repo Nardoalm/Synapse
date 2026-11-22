@@ -1,0 +1,21 @@
+[package]
+name = "synapse-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+async-trait.workspace = true
+dotenvy.workspace = true
+synapse-core = { path = "../synapse-core" }
+synapse-discord = { path = "../synapse-discord" }
+synapse-llm = { path = "../synapse-llm" }
+synapse-security = { path = "../synapse-security" }
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

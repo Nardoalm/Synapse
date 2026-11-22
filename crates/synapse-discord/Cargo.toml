@@ -1,0 +1,18 @@
+[package]
+name = "synapse-discord"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+poise.workspace = true
+serenity.workspace = true
+synapse-core = { path = "../synapse-core" }
+synapse-security = { path = "../synapse-security" }
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

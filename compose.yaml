@@ -1,0 +1,68 @@
+services:
+  postgres:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: synapse
+      POSTGRES_USER: synapse
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the untracked environment file}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U synapse -d synapse"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    mem_limit: 1g
+    cpus: 1.0
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
+    networks: [backend]
+
+  synapse:
+    image: synapse:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    restart: unless-stopped
+    init: true
+    environment:
+      DISCORD_TOKEN: ${DISCORD_TOKEN:?Set DISCORD_TOKEN in .env}
+      NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
+      SYNAPSE_ALLOWED_USER_IDS: ${SYNAPSE_ALLOWED_USER_IDS:?Set authorized Discord user IDs in .env}
+      SYNAPSE_ALLOWED_GUILD_IDS: ${SYNAPSE_ALLOWED_GUILD_IDS:?Set authorized Discord server IDs in .env}
+      SYNAPSE_ALLOWED_CHANNEL_IDS: ${SYNAPSE_ALLOWED_CHANNEL_IDS:?Set authorized Discord channel IDs in .env}
+      SYNAPSE_EXTERNAL_LLM_AUTHORIZED: ${SYNAPSE_EXTERNAL_LLM_AUTHORIZED:-false}
+      RUST_LOG: ${RUST_LOG:-info}
+      SYNAPSE_MODEL_CATALOG: /etc/synapse/models.nvidia.json
+    networks: [backend, egress]
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 256
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
+
+volumes:
+  postgres_data:
+
+networks:
+  backend:
+    internal: true
+  egress:
+    driver: bridge

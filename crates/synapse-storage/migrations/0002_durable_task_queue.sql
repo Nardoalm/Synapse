@@ -1,0 +1,18 @@
+ALTER TABLE tasks ADD COLUMN idempotency_key TEXT;
+ALTER TABLE tasks ADD COLUMN priority SMALLINT NOT NULL DEFAULT 0;
+ALTER TABLE tasks ADD COLUMN scheduled_at TIMESTAMPTZ NOT NULL DEFAULT now();
+ALTER TABLE tasks ADD COLUMN updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+ALTER TABLE tasks ADD COLUMN stage TEXT NOT NULL DEFAULT 'queued';
+ALTER TABLE tasks ADD COLUMN progress JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE tasks ADD COLUMN checkpoint JSONB;
+ALTER TABLE tasks ADD COLUMN token_budget BIGINT NOT NULL DEFAULT 16000;
+ALTER TABLE tasks ADD COLUMN tokens_used BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE tasks ADD COLUMN resource_budget JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE tasks ADD COLUMN lease_owner TEXT;
+ALTER TABLE tasks ADD COLUMN lease_until TIMESTAMPTZ;
+ALTER TABLE tasks ADD COLUMN attempt INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE tasks ADD COLUMN cancel_requested BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE UNIQUE INDEX tasks_owner_idempotency ON tasks(owner_id,idempotency_key) WHERE idempotency_key IS NOT NULL;
+CREATE INDEX tasks_queue_order ON tasks(status,priority DESC,scheduled_at,created_at);
+CREATE TABLE task_runs (id BIGSERIAL PRIMARY KEY, task_id UUID NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, attempt INTEGER NOT NULL, worker_id TEXT NOT NULL, status TEXT NOT NULL, started_at TIMESTAMPTZ NOT NULL DEFAULT now(), finished_at TIMESTAMPTZ, error TEXT, UNIQUE(task_id,attempt));
+CREATE TABLE task_events (id BIGSERIAL PRIMARY KEY, task_id UUID NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, kind TEXT NOT NULL, payload JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT now());

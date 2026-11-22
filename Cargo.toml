@@ -1,0 +1,47 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/synapse-core",
+    "crates/synapse-discord",
+    "crates/synapse-llm",
+    "crates/synapse-agent",
+    "crates/synapse-tools",
+    "crates/synapse-sandbox",
+    "crates/synapse-storage",
+    "crates/synapse-security",
+    "crates/synapse-git",
+    "crates/synapse-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "LicenseRef-Proprietary"
+
+[workspace.dependencies]
+anyhow = "1"
+async-trait = "0.1"
+futures-util = "0.3"
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync", "fs", "process"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+uuid = { version = "1", features = ["serde", "v4"] }
+chrono = { version = "0.4", features = ["serde"] }
+dotenvy = "0.15"
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio-rustls", "postgres", "uuid", "chrono", "migrate", "macros"] }
+serenity = { version = "0.12", default-features = false, features = ["client", "gateway", "model", "rustls_backend"] }
+poise = "0.6"
+rmcp = { version = "3.11", default-features = false, features = ["client", "transport-child-process", "transport-streamable-http-client-reqwest"] }
+bollard = "0.18"
+git2 = "0.21"
+octocrab = "0.44"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = "warn"

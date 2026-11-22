@@ -1,0 +1,16 @@
+[package]
+name = "synapse-sandbox"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+bollard.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+tokio.workspace = true
+uuid.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,16 @@
+.git
+.env
+.env.*
+!.env.example
+/target
+coverage
+/coverage
+backups
+/backups
+secrets
+/secrets
+*.dump
+*.sql
+*.log
+node_modules
+**/.DS_Store
